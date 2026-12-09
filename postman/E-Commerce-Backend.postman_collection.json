@@ -1,0 +1,415 @@
+{
+  "info": {
+    "_postman_id": "b7f1a2c4-9d3e-4f6a-8b2c-ecommerce-m4",
+    "name": "E-Commerce Backend — FSD V8 Module 4 Assignment",
+    "description": "Full API test collection for the Building an E-Commerce Backend System assignment.\n\nHOW TO USE\n1. Start the server: npm run dev  (baseUrl = http://localhost:5000)\n2. Import this file in Postman: File > Import > select this JSON.\n3. Run 'Auth > Login (admin)' and 'Auth > Login (user)' once — tokens are saved automatically to {{adminToken}} / {{token}}.\n4. Every other request uses those tokens automatically.\n5. Create Product saves {{productId}}, Create Order saves {{orderId}} — later requests reuse them.\n\nExpected: every request shows its tests passing in the 'Test Results' tab.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "token", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "productId", "value": "" },
+    { "key": "orderId", "value": "" },
+    { "key": "userId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Register (new user)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Assignment Tester\",\n  \"email\": \"tester@example.com\",\n  \"password\": \"Tester123!\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Returns JWT + user', () => { const j = pm.response.json(); pm.expect(j.token).to.be.a('string'); pm.expect(j.user.role).to.eql('user'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register as admin (should be 403)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hacker\",\n  \"email\": \"hacker@example.com\",\n  \"password\": \"Hacker123!\",\n  \"role\": \"admin\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('403 — public admin registration blocked', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login (user) — saves {{token}}",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@ecommerce.com\",\n  \"password\": \"User123!\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('token', j.token);",
+                  "pm.collectionVariables.set('userId', j.user.id);",
+                  "pm.test('Token saved to {{token}}', () => pm.expect(j.token).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login (admin) — saves {{adminToken}}",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@ecommerce.com\",\n  \"password\": \"Admin123!\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK + admin role', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().user.role).to.eql('admin'); });",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong password (should be 401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@ecommerce.com\",\n  \"password\": \"wrong\"\n}"
+            }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"] } }]
+        },
+        {
+          "name": "Get me (JWT verify)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + email', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().user.email).to.eql('user@ecommerce.com'); });"] } }]
+        },
+        {
+          "name": "No token (should be 401)",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/auth/me" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('401 without token', () => pm.response.to.have.status(401));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "2. Products",
+      "item": [
+        {
+          "name": "List products (guest)",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + 10 seeded products', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().total).to.eql(10); });"] } }]
+        },
+        {
+          "name": "Search 'programming'",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?search=programming" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Search returns >= 2 products', () => pm.expect(pm.response.json().data.length).to.be.at.least(2));"] } }]
+        },
+        {
+          "name": "Filter Electronics + sort price asc",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?category=Electronics&sort=price_asc" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('3 Electronics sorted ascending', () => { const d = pm.response.json().data; pm.expect(d.length).to.eql(3); pm.expect(d[0].price).to.be.at.most(d[1].price); });"] } }]
+        },
+        {
+          "name": "Filter price 100–150",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?minPrice=100&maxPrice=150" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('All prices within range', () => pm.response.json().data.every(p => p.price >= 100 && p.price <= 150));"] } }]
+        },
+        {
+          "name": "Invalid price range (should be 400)",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/products?minPrice=999&maxPrice=1" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('400 validation error', () => pm.response.to.have.status(400));"] } }]
+        },
+        {
+          "name": "Create product (admin) — saves {{productId}}",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Assignment Demo Product\",\n  \"description\": \"Created from the Postman collection\",\n  \"price\": 99.99,\n  \"category\": \"Electronics\",\n  \"stock\": 10,\n  \"rating\": 4.5,\n  \"tags\": [\"demo\", \"assignment\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('productId', pm.response.json().data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create product as USER (should be 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/api/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Forbidden Product\",\n  \"description\": \"Should not be created\",\n  \"price\": 1,\n  \"category\": \"Books\"\n}"
+            }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('403 RBAC blocks user', () => pm.response.to.have.status(403));"] } }]
+        },
+        {
+          "name": "Update product (admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/products/{{productId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"price\": 89.99,\n  \"stock\": 8\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + updated price', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.price).to.eql(89.99); });"] } }]
+        }
+      ]
+    },
+    {
+      "name": "3. Users & Profiles",
+      "item": [
+        {
+          "name": "Get my profile",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/users/profile/me" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + own email', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().user.email).to.eql('user@ecommerce.com'); });"] } }]
+        },
+        {
+          "name": "Update my profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/api/users/profile/me",
+            "body": { "mode": "raw", "raw": "{\n  \"phone\": \"9876543210\",\n  \"address\": { \"city\": \"Bengaluru\", \"country\": \"India\" }\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + updated phone', () => pm.expect(pm.response.json().user.phone).to.eql('9876543210'));"] } }]
+        },
+        {
+          "name": "Self role escalation (should be 403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/api/users/profile/me",
+            "body": { "mode": "raw", "raw": "{\n  \"role\": \"admin\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('403 role escalation blocked', () => pm.response.to.have.status(403));"] } }]
+        },
+        {
+          "name": "List all users (admin)",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }], "url": "{{baseUrl}}/api/users" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + users list', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().total).to.be.at.least(3); });"] } }]
+        },
+        {
+          "name": "List all users as USER (should be 403)",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/users" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('403 admin-only', () => pm.response.to.have.status(403));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "4. Orders",
+      "item": [
+        {
+          "name": "Place order (user) — saves {{orderId}}",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"product\": \"{{productId}}\", \"quantity\": 2 }],\n  \"paymentMethod\": \"COD\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 + server-calculated total', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().data.totalPrice).to.eql(179.98); });",
+                  "pm.collectionVariables.set('orderId', pm.response.json().data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place order without token (should be 401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/orders",
+            "body": { "mode": "raw", "raw": "{\n  \"items\": [{ \"product\": \"{{productId}}\", \"quantity\": 1 }]\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('401 guests cannot order', () => pm.response.to.have.status(401));"] } }]
+        },
+        {
+          "name": "Insufficient stock (should be 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "body": { "mode": "raw", "raw": "{\n  \"items\": [{ \"product\": \"{{productId}}\", \"quantity\": 9999 }]\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('400 insufficient stock', () => pm.response.to.have.status(400));"] } }]
+        },
+        {
+          "name": "My orders",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/orders/my" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + own orders', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "All orders (admin)",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }], "url": "{{baseUrl}}/api/orders" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + all orders', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Update order status (admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"Processing\"\n}" }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + Processing', () => pm.expect(pm.response.json().data.status).to.eql('Processing'));"] } }]
+        },
+        {
+          "name": "Cancel order (owner restocks)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/cancel"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + Cancelled', () => pm.expect(pm.response.json().data.status).to.eql('Cancelled'));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "5. Analytics & Recommendations",
+      "item": [
+        {
+          "name": "Recommendations (guest)",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/analytics/recommendations" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + recommendations', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.length).to.be.at.least(1); });"] } }]
+        },
+        {
+          "name": "Recommendations (personalised user)",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/analytics/recommendations" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('personalized + scored', () => { const j = pm.response.json(); pm.expect(j.personalized).to.eql(true); pm.expect(j.data[0]).to.have.property('score'); });"] } }]
+        },
+        {
+          "name": "Recommendations for a product",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/analytics/recommendations/{{productId}}" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + basedOn', () => pm.expect(pm.response.json().basedOn).to.eql(pm.collectionVariables.get('productId')));"] } }]
+        },
+        {
+          "name": "Popular products",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/analytics/popular?limit=5" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + unitsSold', () => pm.expect(pm.response.json().data[0]).to.have.property('unitsSold'));"] } }]
+        },
+        {
+          "name": "Insights (admin)",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }], "url": "{{baseUrl}}/api/analytics/insights" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + revenue/sales', () => { const d = pm.response.json().data; pm.expect(d).to.have.property('totalRevenue'); pm.expect(d).to.have.property('salesByCategory'); });"] } }]
+        },
+        {
+          "name": "Insights as USER (should be 403)",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/analytics/insights" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('403 admin-only', () => pm.response.to.have.status(403));"] } }]
+        },
+        {
+          "name": "RapidMiner dataset.csv (admin)",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }], "url": "{{baseUrl}}/api/analytics/dataset.csv" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 + CSV header', () => { pm.response.to.have.status(200); pm.expect(pm.response.text()).to.include('userId,productId,productName'); });"] } }]
+        }
+      ]
+    },
+    {
+      "name": "6. Cleanup",
+      "item": [
+        {
+          "name": "Delete demo product (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/products/{{productId}}"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 deleted', () => pm.response.to.have.status(200));"] } }]
+        }
+      ]
+    }
+  ]
+}
